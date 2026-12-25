@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#152440">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Un regalo de Navidad</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff7e1;text-align:center;background:radial-gradient(ellipse at 50% 100%,#426183,transparent 68%),#111f3c}
+main{padding:30px;max-width:470px}h1{font:normal clamp(29px,6vw,42px)/1.07 Georgia,serif;margin:12px 0 18px}p,button{font:16px/1.5 system-ui,sans-serif;color:#e5ecff}button{background:#fff3d4;color:#1a2f4c;padding:.6em 1.3em;border:0;border-radius:30px;cursor:pointer}svg{width:196px;max-width:70vw;filter:drop-shadow(0 6px 15px #0c122855)}.seal{transform-origin:103px 81px;animation:beat 1.8s ease-in-out infinite}@keyframes beat{50%{transform:scale(1.12)}}@media(prefers-reduced-motion:reduce){.seal{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="0 0 206 145" aria-hidden="true">
+<path fill="#f6d188" d="M19 32l3 10 9 3-9 3-3 10-3-10-9-3 9-3zM174 9l3 10 9 3-9 3-3 10-3-10-9-3 9-3zM188 91l2 7 7 2-7 2-2 8-2-8-7-2 7-2z"/>
+<g transform="rotate(-7 103 81)"><rect x="40" y="42" width="126" height="82" rx="6" fill="#ffefcf"/><path d="M42 120l60-47 62 47" fill="#f6dfb3" stroke="#e4bc84"/><path d="M40 45l57 46q6 5 12 0l57-46" fill="#fff7e1" stroke="#e4bc84"/><g class="seal"><circle cx="103" cy="83" r="16" fill="#ac273f"/><path d="M103 91Q89 81 96 77Q100 75 103 80Q107 74 111 77Q117 82 103 91" fill="#ffead5"/></g></g>
+</svg>
+<h1 id="heading">Un regalo de Navidad</h1>
+<p id="status" role="status">Para abrirlo, usa el enlace completo que recibiste.</p>
+<button hidden id="again" type="button">Volver a intentar</button>
+</main>
+<script>
+(async()=>{
+ const raw=location.hash.slice(1), status=document.getElementById('status');
+ window.addEventListener('hashchange',()=>location.reload());
+ if(!/^[A-Za-z0-9_-]{43}$/.test(raw))return;
+ if(!window.crypto?.subtle){status.textContent='Abre este enlace en Safari o Chrome con una conexión segura.';return}
+ const again=document.getElementById('again');
+ again.onclick=()=>location.reload();
+ try{
+  const bytes=Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')+'='),s=>s.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
+  bytes.fill(0);
+  async function read(n){
+   const name='r'+String(n).padStart(2,'0')+'.bin';
+   const response=await fetch(name,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+   if(!response.ok)throw Error('network');
+   const data=new Uint8Array(await response.arrayBuffer());
+   return crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12),additionalData:new TextEncoder().encode(name),tagLength:128},key,data.subarray(12))
+  }
+  status.textContent='Abriendo el sobre…';
+  const html=new TextDecoder().decode(await read(0));
+  const cache=new Map(), inflight=new Map();
+  function load(n){
+    if(!inflight.has(n))inflight.set(n,read(n).then(bytes=>{
+     const url=URL.createObjectURL(new Blob([bytes],{type:n<=7?'audio/mpeg':'image/png'}));
+     cache.set(n,url);return url
+    }).catch(err=>{inflight.delete(n);throw err}));
+    return inflight.get(n)
+  }
+  status.textContent='Preparando la música…';
+  await load(1);
+  window.regaloLocal={load,get:n=>cache.get(n)};
+  document.open();document.write(html);document.close();
+ }catch(err){
+   status.textContent=err.name==='OperationError'?'No se pudo abrir el regalo. Revisa que hayas copiado el enlace completo.':'No se pudo cargar el regalo. Comprueba tu conexión.';
+   again.hidden=false
+ }
+})();
+</script></body></html>
